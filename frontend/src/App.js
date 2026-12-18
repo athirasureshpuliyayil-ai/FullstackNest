@@ -10,18 +10,18 @@ function App() {
   }, []);
 
   const fetchTasks = async () => {
-    const res = await axios.get('/api/tasks');
+    const res = await axios.get(`http://${window.location.hostname}:5000/api/tasks`);
     setTasks(res.data);
   };
 
   const addTask = async () => {
-    const res = await axios.post('/api/tasks', { title });
+    const res = await axios.post(`http://${window.location.hostname}:5000/api/tasks`, { title });
     setTasks([...tasks, res.data]);
     setTitle('');
   };
 
   const deleteTask = async (id) => {
-    await axios.delete(`/api/tasks/${id}`);
+    await axios.delete(`http://${window.location.hostname}:5000/api/tasks/${id}`);
     setTasks(tasks.filter(task => task._id !== id));
   };
 
