@@ -12,15 +12,18 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Step 1: Checkout source code
       - name: Checkout source code
         uses: actions/checkout@v4
 
+      # Step 2: Login to Docker Hub
       - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Step 3: Build and push backend
       - name: Build and push backend
         uses: docker/build-push-action@v6
         with:
@@ -28,6 +31,7 @@ jobs:
           push: true
           tags: athiraps2004/my-backend:latest
 
+      # Step 4: Build and push frontend
       - name: Build and push frontend
         uses: docker/build-push-action@v6
         with:
@@ -35,38 +39,60 @@ jobs:
           push: true
           tags: athiraps2004/my-frontend:latest
 
+  # Deployment Job
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
 
     steps:
+
+      # Step 5: Deploy application to AWS EC2
       - name: Deploy to EC2
         uses: appleboy/ssh-action@v1.2.2
+
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
+
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           envs: MONGO_URI
+
           script: |
+
+            # Login is not required for public Docker Hub images
+
+            # Pull latest Docker images
             sudo docker pull athiraps2004/my-backend:latest
             sudo docker pull athiraps2004/my-frontend:latest
 
-            sudo docker rm -f backend-container
-            sudo docker rm -f frontend-container
+            # Create Docker network if it does not exist
+            sudo docker network create todoapp-network 2>/dev/null || true
 
+            # Remove old containers
+            sudo docker rm -f my-backend || true
+            sudo docker rm -f my-frontend || true
+
+            # Run backend container
             sudo docker run -d \
               --name my-backend \
               --network todoapp-network \
               -p 5001:5000 \
               -e MONGO_URI="$MONGO_URI" \
+              --restart unless-stopped \
               athiraps2004/my-backend:latest
 
+            # Run frontend container
             sudo docker run -d \
               --name my-frontend \
               --network todoapp-network \
               -p 80:80 \
+              --restart unless-stopped \
               athiraps2004/my-frontend:latest
 
+            # Check running containers
             sudo docker ps
+
+            # Display deployment success
+            echo "Todo App deployed successfully!"
